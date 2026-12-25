@@ -1,0 +1,163 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "gui",
+          "ground",
+          "fixed",
+          "on_shelf"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "farmersdelight:item/noodle_soup"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:condition",
+      "property": "minecraft:using_item",
+      "on_false": {
+        "type": "minecraft:model",
+        "model": "farmersdelight:item/noodle_soup"
+      },
+      "on_true": {
+        "type": "minecraft:condition",
+        "property": "minecraft:view_entity",
+        "on_true": {
+          "type": "minecraft:range_dispatch",
+          "property": "minecraft:use_duration",
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "farmersdelight:item/noodle_soup"
+          },
+          "entries": [
+            {
+              "threshold": 10.5,
+              "model": {
+                "type": "minecraft:model",
+                "model": "farmersdelight:item/noodle_soup_eating_0"
+              }
+            },
+            {
+              "threshold": 21,
+              "model": {
+                "type": "minecraft:model",
+                "model": "farmersdelight:item/noodle_soup_eating_1"
+              }
+            },
+            {
+              "threshold": 27,
+              "model": {
+                "type": "minecraft:model",
+                "model": "farmersdelight:item/noodle_soup_eating_2"
+              }
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:select",
+          "property": "minecraft:context_entity_type",
+          "cases": [
+            {
+              "when": "minecraft:player",
+              "model": {
+                "type": "minecraft:range_dispatch",
+                "property": "minecraft:use_cycle",
+                "period": 32,
+                "fallback": {
+                  "type": "minecraft:model",
+                  "model": "farmersdelight:item/noodle_soup_eating_2"
+                },
+                "entries": [
+                  {
+                    "threshold": -28.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/noodle_soup_eating_1"
+                    }
+                  },
+                  {
+                    "threshold": -22.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/noodle_soup_eating_0"
+                    }
+                  },
+                  {
+                    "threshold": -11.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/noodle_soup"
+                    }
+                  },
+                  {
+                    "threshold": 0.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/noodle_soup_eating_2"
+                    }
+                  },
+                  {
+                    "threshold": 3.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/noodle_soup_eating_1"
+                    }
+                  },
+                  {
+                    "threshold": 9.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/noodle_soup_eating_0"
+                    }
+                  },
+                  {
+                    "threshold": 20.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/noodle_soup"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:range_dispatch",
+            "property": "minecraft:use_duration",
+            "fallback": {
+              "type": "minecraft:model",
+              "model": "farmersdelight:item/noodle_soup"
+            },
+            "entries": [
+              {
+                "threshold": 10.5,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "farmersdelight:item/noodle_soup_eating_0"
+                }
+              },
+              {
+                "threshold": 21,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "farmersdelight:item/noodle_soup_eating_1"
+                }
+              },
+              {
+                "threshold": 27,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "farmersdelight:item/noodle_soup_eating_2"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,222 @@
+namespace eatinganimation
+
+// Embedded catalog of all 43 vanilla Minecraft 26.4.1 animated consumables
+// and the 82 verified-MIT modded consumables staged in
+// `resourcepacks/supporteatinganimation/` (75 farmersdelight, 4 adorn, 3 winterly).
+
+priv fn mk_item(ns: str, id: str, stage_stem: str, profile: TimingProfile, is_drink: bool, has_potion_tint: bool, has_corkless_bottle: bool) -> AnimatedItem {
+    AnimatedItem {
+        ns: ns.clone(),
+        id: id.clone(),
+        stage_stem: stage_stem.clone(),
+        profile,
+        is_drink,
+        has_potion_tint,
+        has_corkless_bottle,
+    }
+}
+
+/// Returns all 43 vanilla Minecraft 26.4.1 animated consumable entries in sorted ID order.
+pub fn vanilla_catalog() -> Vec<AnimatedItem> {
+    [
+        mk_item("minecraft", "apple", "apple_eating", .Std32, false, false, false),
+        mk_item("minecraft", "baked_potato", "baked_potato_eating", .Std32, false, false, false),
+        mk_item("minecraft", "beef", "beef_eating", .Std32, false, false, false),
+        mk_item("minecraft", "beetroot", "beetroot_eating", .Std32, false, false, false),
+        mk_item("minecraft", "beetroot_soup", "beetroot_soup_eating", .Std32, false, false, false),
+        mk_item("minecraft", "bread", "bread_eating", .Std32, false, false, false),
+        mk_item("minecraft", "carrot", "carrot_eating", .Std32, false, false, false),
+        mk_item("minecraft", "chicken", "chicken_eating", .Std32, false, false, false),
+        mk_item("minecraft", "chorus_fruit", "chorus_fruit_eating", .Std32, false, false, false),
+        mk_item("minecraft", "cod", "cod_eating", .Std32, false, false, false),
+        mk_item("minecraft", "cooked_beef", "cooked_beef_eating", .Std32, false, false, false),
+        mk_item("minecraft", "cooked_chicken", "cooked_chicken_eating", .Std32, false, false, false),
+        mk_item("minecraft", "cooked_cod", "cooked_cod_eating", .Std32, false, false, false),
+        mk_item("minecraft", "cooked_mutton", "cooked_mutton_eating", .Std32, false, false, false),
+        mk_item("minecraft", "cooked_porkchop", "cooked_porkchop_eating", .Std32, false, false, false),
+        mk_item("minecraft", "cooked_rabbit", "cooked_rabbit_eating", .Std32, false, false, false),
+        mk_item("minecraft", "cooked_salmon", "cooked_salmon_eating", .Std32, false, false, false),
+        mk_item("minecraft", "cookie", "cookie_eating", .Std32, false, false, false),
+        mk_item("minecraft", "dried_kelp", "dried_kelp_eating", .Fast16, false, false, false),
+        mk_item("minecraft", "enchanted_golden_apple", "golden_apple_eating", .Std32, false, false, false),
+        mk_item("minecraft", "glow_berries", "glow_berries_eating", .Std32, false, false, false),
+        mk_item("minecraft", "golden_apple", "golden_apple_eating", .Std32, false, false, false),
+        mk_item("minecraft", "golden_carrot", "golden_carrot_eating", .Std32, false, false, false),
+        mk_item("minecraft", "honey_bottle", "honey_bottle_drinking", .Honey40, true, false, false),
+        mk_item("minecraft", "melon_slice", "melon_slice_eating", .Std32, false, false, false),
+        mk_item("minecraft", "milk_bucket", "milk_bucket_drinking", .Std32, true, false, false),
+        mk_item("minecraft", "mushroom_stew", "mushroom_stew_eating", .Std32, false, false, false),
+        mk_item("minecraft", "mutton", "mutton_eating", .Std32, false, false, false),
+        mk_item("minecraft", "ominous_bottle", "ominous_bottle_drinking", .Std32, true, false, false),
+        mk_item("minecraft", "poisonous_potato", "poisonous_potato_eating", .Std32, false, false, false),
+        mk_item("minecraft", "porkchop", "porkchop_eating", .Std32, false, false, false),
+        mk_item("minecraft", "potato", "potato_eating", .Std32, false, false, false),
+        mk_item("minecraft", "potion", "potion_overlay_drinking", .Potion32, true, true, true),
+        mk_item("minecraft", "pufferfish", "pufferfish_eating", .Std32, false, false, false),
+        mk_item("minecraft", "pumpkin_pie", "pumpkin_pie_eating", .Std32, false, false, false),
+        mk_item("minecraft", "rabbit", "rabbit_eating", .Std32, false, false, false),
+        mk_item("minecraft", "rabbit_stew", "rabbit_stew_eating", .Std32, false, false, false),
+        mk_item("minecraft", "rotten_flesh", "rotten_flesh_eating", .Std32, false, false, false),
+        mk_item("minecraft", "salmon", "salmon_eating", .Std32, false, false, false),
+        mk_item("minecraft", "spider_eye", "spider_eye_eating", .Std32, false, false, false),
+        mk_item("minecraft", "suspicious_stew", "suspicious_stew_eating", .Std32, false, false, false),
+        mk_item("minecraft", "sweet_berries", "sweet_berries_eating", .Std32, false, false, false),
+        mk_item("minecraft", "tropical_fish", "tropical_fish_eating", .Std32, false, false, false),
+    ]
+}
+
+/// Returns all 82 verified-MIT compat entries staged in `resourcepacks/supporteatinganimation/`.
+pub fn compat_catalog() -> Vec<AnimatedItem> {
+    [
+        mk_item("farmersdelight", "apple_pie_slice", "apple_pie_slice_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "bacon", "bacon_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "bacon_sandwich", "bacon_sandwich_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "baked_cod_stew", "baked_cod_stew_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "barbecue_stick", "barbecue_stick_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "beef_patty", "beef_patty_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "beef_stew", "beef_stew_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "bone_broth", "bone_broth_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "cabbage", "cabbage_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "cabbage_leaf", "cabbage_leaf_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "cabbage_rolls", "cabbage_rolls_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "cake_slice", "cake_slice_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "chicken_cuts", "chicken_cuts_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "chicken_sandwich", "chicken_sandwich_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "chicken_soup", "chicken_soup_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "chocolate_pie_slice", "chocolate_pie_slice_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "cod_roll", "cod_roll_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "cod_slice", "cod_slice_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "cooked_bacon", "cooked_bacon_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "cooked_chicken_cuts", "cooked_chicken_cuts_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "cooked_cod_slice", "cooked_cod_slice_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "cooked_mutton_chops", "cooked_mutton_chops_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "cooked_rice", "cooked_rice_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "cooked_salmon_slice", "cooked_salmon_slice_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "dumplings", "dumplings_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "egg_sandwich", "egg_sandwich_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "fish_stew", "fish_stew_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "fried_egg", "fried_egg_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "fried_rice", "fried_rice_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "fruit_salad", "fruit_salad_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "glow_berry_custard", "glow_berry_custard_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "grilled_salmon", "grilled_salmon_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "ham", "ham_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "hamburger", "hamburger_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "honey_cookie", "honey_cookie_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "honey_glazed_ham", "honey_glazed_ham_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "hot_cocoa", "hot_cocoa_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "kelp_roll", "kelp_roll_eating", .KelpRoll48, false, false, false),
+        mk_item("farmersdelight", "kelp_roll_slice", "kelp_roll_slice_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "melon_popsicle", "melon_popsicle_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "milk_bottle", "milk_bottle_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "minced_beef", "minced_beef_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "mixed_salad", "mixed_salad_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "mushroom_rice", "mushroom_rice_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "mutton_chops", "mutton_chops_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "mutton_wrap", "mutton_wrap_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "nether_salad", "nether_salad_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "noodle_soup", "noodle_soup_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "onion", "onion_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "pasta_with_meatballs", "pasta_with_meatballs_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "pasta_with_mutton_chop", "pasta_with_mutton_chop_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "pie_crust", "pie_crust_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "pumpkin_pie_slice", "pumpkin_pie_slice_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "pumpkin_slice", "pumpkin_slice_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "pumpkin_soup", "pumpkin_soup_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "ratatouille", "ratatouille_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "raw_pasta", "raw_pasta_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "rice", "rice_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "roast_chicken", "roast_chicken_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "roasted_mutton_chops", "roasted_mutton_chops_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "salmon_roll", "salmon_roll_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "salmon_slice", "salmon_slice_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "shepherds_pie", "shepherds_pie_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "smoked_ham", "smoked_ham_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "squid_ink_pasta", "squid_ink_pasta_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "steak_and_potatoes", "steak_and_potatoes_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "stuffed_potato", "stuffed_potato_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "stuffed_pumpkin", "stuffed_pumpkin_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "sweet_berry_cheesecake_slice", "sweet_berry_cheesecake_slice_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "sweet_berry_cookie", "sweet_berry_cookie_eating", .Fast16, false, false, false),
+        mk_item("farmersdelight", "tomato", "tomato_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "tomato_sauce", "tomato_sauce_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "vegetable_noodles", "vegetable_noodles_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "vegetable_soup", "vegetable_soup_eating", .Std32, false, false, false),
+        mk_item("farmersdelight", "wheat_dough", "wheat_dough_eating", .Std32, false, false, false),
+        mk_item("adorn", "glow_berry_tea", "glow_berry_tea_eating", .Std32, false, false, false),
+        mk_item("adorn", "hot_chocolate", "hot_chocolate_eating", .Std32, false, false, false),
+        mk_item("adorn", "nether_wart_coffee", "nether_wart_coffee_eating", .Std32, false, false, false),
+        mk_item("adorn", "sweet_berry_juice", "sweet_berry_juice_eating", .Std32, false, false, false),
+        mk_item("winterly", "blue_candy_cane", "blue_candy_cane_eating", .Fast16, false, false, false),
+        mk_item("winterly", "green_candy_cane", "green_candy_cane_eating", .Fast16, false, false, false),
+        mk_item("winterly", "red_candy_cane", "red_candy_cane_eating", .Fast16, false, false, false),
+    ]
+}
+
+/// Looks up a vanilla animated consumable by item path (without `minecraft:`).
+pub fn find_vanilla_item(id: str) -> Option<AnimatedItem> {
+    let items: Vec<AnimatedItem> = vanilla_catalog()
+    let i: u64 = 0u64
+    while i < items.len() {
+        if items[i].id == id {
+            return .Some(mk_item(items[i].ns, items[i].id, items[i].stage_stem, items[i].profile, items[i].is_drink, items[i].has_potion_tint, items[i].has_corkless_bottle))
+        }
+        i += 1u64
+    }
+    .None
+}
+
+/// Counts staged compat entries belonging to `ns`.
+pub fn count_compat_namespace(ns: str) -> u64 {
+    let items: Vec<AnimatedItem> = compat_catalog()
+    let n: u64 = 0u64
+    let i: u64 = 0u64
+    while i < items.len() {
+        if items[i].ns == ns {
+            n += 1u64
+        }
+        i += 1u64
+    }
+    n
+}
+
+priv fn validate_list(items: [AnimatedItem], expected_len: u64, expect_minecraft: bool) -> bool {
+    if items.len() != expected_len {
+        return false
+    }
+    let seen: Set<str> = Set.new<str>()
+    let i: u64 = 0u64
+    while i < items.len() {
+        let ns: str = items[i].ns
+        let id: str = items[i].id
+        let stem: str = items[i].stage_stem
+        if ns.is_empty() || id.is_empty() || stem.is_empty() {
+            return false
+        }
+        if expect_minecraft {
+            if ns != "minecraft" {
+                return false
+            }
+        } else {
+            if ns != "farmersdelight" && ns != "adorn" && ns != "winterly" {
+                return false
+            }
+        }
+        if !profile_spec_valid(profile_spec(items[i].profile)) {
+            return false
+        }
+        let key: str = "${ns}:${id}"
+        if !seen.insert(move key) {
+            return false
+        }
+        i += 1u64
+    }
+    true
+}
+
+/// Validates counts, uniqueness, allowed namespaces, and timing profiles for both catalogs.
+pub fn validate_all_catalogs() -> bool {
+    let v: Vec<AnimatedItem> = vanilla_catalog()
+    let c: Vec<AnimatedItem> = compat_catalog()
+    validate_list(v.view_of(), VANILLA_ITEM_COUNT, true) && validate_list(c.view_of(), COMPAT_ITEM_COUNT, false)
+}

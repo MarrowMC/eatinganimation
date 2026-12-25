@@ -1,0 +1,163 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "gui",
+          "ground",
+          "fixed",
+          "on_shelf"
+        ],
+        "model": {
+          "type": "minecraft:model",
+          "model": "farmersdelight:item/kelp_roll"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:condition",
+      "property": "minecraft:using_item",
+      "on_false": {
+        "type": "minecraft:model",
+        "model": "farmersdelight:item/kelp_roll"
+      },
+      "on_true": {
+        "type": "minecraft:condition",
+        "property": "minecraft:view_entity",
+        "on_true": {
+          "type": "minecraft:range_dispatch",
+          "property": "minecraft:use_duration",
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "farmersdelight:item/kelp_roll"
+          },
+          "entries": [
+            {
+              "threshold": 13.5,
+              "model": {
+                "type": "minecraft:model",
+                "model": "farmersdelight:item/kelp_roll_eating_0"
+              }
+            },
+            {
+              "threshold": 25.5,
+              "model": {
+                "type": "minecraft:model",
+                "model": "farmersdelight:item/kelp_roll_eating_1"
+              }
+            },
+            {
+              "threshold": 39,
+              "model": {
+                "type": "minecraft:model",
+                "model": "farmersdelight:item/kelp_roll_eating_2"
+              }
+            }
+          ]
+        },
+        "on_false": {
+          "type": "minecraft:select",
+          "property": "minecraft:context_entity_type",
+          "cases": [
+            {
+              "when": "minecraft:player",
+              "model": {
+                "type": "minecraft:range_dispatch",
+                "property": "minecraft:use_cycle",
+                "period": 48,
+                "fallback": {
+                  "type": "minecraft:model",
+                  "model": "farmersdelight:item/kelp_roll_eating_2"
+                },
+                "entries": [
+                  {
+                    "threshold": -38.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/kelp_roll_eating_1"
+                    }
+                  },
+                  {
+                    "threshold": -25.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/kelp_roll_eating_0"
+                    }
+                  },
+                  {
+                    "threshold": -13.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/kelp_roll"
+                    }
+                  },
+                  {
+                    "threshold": 0.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/kelp_roll_eating_2"
+                    }
+                  },
+                  {
+                    "threshold": 9.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/kelp_roll_eating_1"
+                    }
+                  },
+                  {
+                    "threshold": 22.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/kelp_roll_eating_0"
+                    }
+                  },
+                  {
+                    "threshold": 34.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "farmersdelight:item/kelp_roll"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:range_dispatch",
+            "property": "minecraft:use_duration",
+            "fallback": {
+              "type": "minecraft:model",
+              "model": "farmersdelight:item/kelp_roll"
+            },
+            "entries": [
+              {
+                "threshold": 13.5,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "farmersdelight:item/kelp_roll_eating_0"
+                }
+              },
+              {
+                "threshold": 25.5,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "farmersdelight:item/kelp_roll_eating_1"
+                }
+              },
+              {
+                "threshold": 39,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "farmersdelight:item/kelp_roll_eating_2"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

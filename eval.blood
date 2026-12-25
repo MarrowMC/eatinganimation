@@ -1,0 +1,543 @@
+namespace eatinganimation
+
+// Clean-room timing profiles, zero-allocation stage evaluator, and canonical
+// Minecraft 26.4.1 `ClientItem` / stage-model JSON emitters for Eating Animation.
+//
+// In Minecraft 26.4.1, item model overrides live in `assets/<ns>/items/<id>.json`
+// and execute inside vanilla `ItemModelResolver` with zero runtime hooks:
+// - `minecraft:display_context` keeps `gui`, `ground`, `fixed`, and `on_shelf`
+//   on the unbitten base model (replacing upstream `DrawContextMixin`).
+// - `minecraft:using_item` checks `entity.isUsingItem() && entity.getUseItem() == stack`
+//   (reference identity, so duplicate stacks stay full and early release resets at once).
+// - `minecraft:view_entity` + `minecraft:context_entity_type` routes the local
+//   player and non-player `LivingEntity` users to `minecraft:use_duration`
+//   (exact tick equivalents of upstream `elapsed / 30.0f`), and routes remote
+//   players (`minecraft:player` when not `view_entity`) to `minecraft:use_cycle`
+//   with signed-remainder thresholds so back-to-back eating wraps cleanly.
+// - `minecraft:potion` uses `minecraft:use_duration` directly (matching upstream
+//   `DrinkingAnimationClientMod`) and preserves the `minecraft:potion` tint
+//   (`default: -13083194`) on every `minecraft:model` node.
+
+/// Default ARGB tint value from vanilla Minecraft 26.4.1 `assets/minecraft/items/potion.json`.
+pub const POTION_DEFAULT_TINT: i32 = -13083194i32
+
+/// Upstream divisor (in ticks) used for local `eat` and `drink` model predicates.
+pub const UPSTREAM_LOCAL_DIVISOR_TICKS: f32 = 30.0f32
+
+/// Number of animated vanilla consumable items in Minecraft 26.4.1.
+pub const VANILLA_ITEM_COUNT: u64 = 43u64
+
+/// Number of vanilla stage model JSON files (`42 * 3`; enchanted golden apple shares golden apple stages).
+pub const VANILLA_STAGE_MODEL_COUNT: u64 = 126u64
+
+/// Number of `16x16` PNG textures under `assets/eatinganimationid/textures/item/` (`126` stages + `bottle_without_cork.png`).
+pub const VANILLA_TEXTURE_COUNT: u64 = 127u64
+
+/// Number of verified-MIT compat items staged in `resourcepacks/supporteatinganimation/`.
+pub const COMPAT_ITEM_COUNT: u64 = 82u64
+
+/// Discrete sprite stage rendered for an animated consumable item.
+@derive(Copy, Eq)
+pub enum AnimStage {
+    /// Full, unbitten or uncorked-closed base item model.
+    Idle,
+    /// First bite or sip (`_eating_0` / `_drinking_0`).
+    Stage0,
+    /// Second bite or sip (`_eating_1` / `_drinking_1`).
+    Stage1,
+    /// Final bite or sip before completion (`_eating_2` / `_drinking_2`).
+    Stage2,
+}
+
+/// Timing profile governing local `use_duration` and remote-player `use_cycle` thresholds.
+@derive(Copy, Eq)
+pub enum TimingProfile {
+    /// Standard 32-tick (1.6 s) food or drink (`0.35 / 0.70 / 0.90` of 30 ticks locally; period 32 remotely).
+    Std32,
+    /// Fast 16-tick (0.8 s) food such as `dried_kelp` (`0.20 / 0.30 / 0.35` of 30 ticks locally; period 16 remotely).
+    Fast16,
+    /// Slow 40-tick (2.0 s) `honey_bottle` (`0.35 / 0.70 / 0.90` of 30 ticks locally; period 40 remotely).
+    Honey40,
+    /// Unstackable 32-tick (1.6 s) `potion` (`use_duration` for all entities, matching `DrinkingAnimationClientMod`).
+    Potion32,
+    /// Extra-slow 48-tick (2.4 s) `farmersdelight:kelp_roll` (`0.45 / 0.85 / 1.30` of 30 ticks locally; period 48 remotely).
+    KelpRoll48,
+}
+
+/// Minecraft 26.4.1 `ItemDisplayContext` variants used by `minecraft:display_context`.
+@derive(Copy, Eq)
+pub enum DisplayContext {
+    /// Unspecified display context (`none`).
+    None,
+    /// Third-person left hand (`thirdperson_lefthand`).
+    ThirdPersonLeftHand,
+    /// Third-person right hand (`thirdperson_righthand`).
+    ThirdPersonRightHand,
+    /// First-person left hand (`firstperson_lefthand`).
+    FirstPersonLeftHand,
+    /// First-person right hand (`firstperson_righthand`).
+    FirstPersonRightHand,
+    /// Head slot (`head`).
+    Head,
+    /// Inventory, hotbar, offhand HUD, or container GUI (`gui`).
+    Gui,
+    /// Dropped item entity (`ground`).
+    Ground,
+    /// Item frame (`fixed`).
+    Fixed,
+    /// Shelf block display (`on_shelf`).
+    OnShelf,
+}
+
+/// Resolved numeric thresholds for one `TimingProfile`.
+@derive(Copy, Eq)
+pub struct ProfileSpec {
+    /// Default item use duration in ticks (`16`, `32`, `40`, or `48`).
+    pub max_use_ticks: i32
+    /// Local `use_duration` threshold for `Stage0` (in ticks).
+    pub local_t0: f32
+    /// Local `use_duration` threshold for `Stage1` (in ticks).
+    pub local_t1: f32
+    /// Local `use_duration` threshold for `Stage2` (in ticks).
+    pub local_t2: f32
+    /// True when remote players wrap using `minecraft:use_cycle`.
+    pub has_remote_cycle: bool
+    /// First integer elapsed-mod-period tick for remote `Stage0`.
+    pub remote_k0: i32
+    /// First integer elapsed-mod-period tick for remote `Stage1`.
+    pub remote_k1: i32
+    /// First integer elapsed-mod-period tick for remote `Stage2`.
+    pub remote_k2: i32
+}
+
+/// Input snapshot matching vanilla `ItemModelResolver` evaluation on Minecraft 26.4.1.
+@derive(Copy, Eq)
+pub struct EvalInput {
+    /// Active `ItemDisplayContext`.
+    pub display_context: DisplayContext
+    /// True when an owning `LivingEntity` is present.
+    pub has_entity: bool
+    /// True when `entity.isUsingItem()` holds.
+    pub is_using_item: bool
+    /// True when `entity.getUseItem() == stack` (reference equality).
+    pub is_active_stack: bool
+    /// True when `entity` is `Minecraft.getCameraEntity()` (or `LocalPlayer`).
+    pub is_view_entity: bool
+    /// True when `entity.getType() == EntityType.PLAYER`.
+    pub is_player: bool
+    /// Value of `entity.getUseItemRemainingTicks()` (may go negative on `RemotePlayer`).
+    pub remaining_ticks: i32
+}
+
+/// Static catalog entry describing one animated consumable item.
+pub struct AnimatedItem {
+    /// Resource namespace owning the item (`minecraft`, `farmersdelight`, `adorn`, or `winterly`).
+    pub ns: str
+    /// Item path without namespace (for example `apple` or `potion`).
+    pub id: str
+    /// Stage model base path inside `models/item/` without `_0`/`_1`/`_2` (for example `golden_apple_eating`).
+    pub stage_stem: str
+    /// Timing profile for local and remote stage transitions.
+    pub profile: TimingProfile
+    /// True when the item uses `_drinking_*` sprites.
+    pub is_drink: bool
+    /// True when every `minecraft:model` node carries the `minecraft:potion` tint.
+    pub has_potion_tint: bool
+    /// True when stage models have a second `layer1` (`eatinganimationid:item/bottle_without_cork`).
+    pub has_corkless_bottle: bool
+}
+
+/// Returns the `ProfileSpec` for `profile` with zero heap allocations.
+@budget(max_heap_allocs: 0)
+pub fn profile_spec(profile: TimingProfile) -> ProfileSpec {
+    match profile {
+        .Std32 => ProfileSpec {
+            max_use_ticks: 32i32,
+            local_t0: 10.5f32,
+            local_t1: 21.0f32,
+            local_t2: 27.0f32,
+            has_remote_cycle: true,
+            remote_k0: 12i32,
+            remote_k1: 23i32,
+            remote_k2: 29i32,
+        },
+        .Fast16 => ProfileSpec {
+            max_use_ticks: 16i32,
+            local_t0: 6.0f32,
+            local_t1: 9.0f32,
+            local_t2: 10.5f32,
+            has_remote_cycle: true,
+            remote_k0: 7i32,
+            remote_k1: 10i32,
+            remote_k2: 12i32,
+        },
+        .Honey40 => ProfileSpec {
+            max_use_ticks: 40i32,
+            local_t0: 10.5f32,
+            local_t1: 21.0f32,
+            local_t2: 27.0f32,
+            has_remote_cycle: true,
+            remote_k0: 14i32,
+            remote_k1: 28i32,
+            remote_k2: 36i32,
+        },
+        .Potion32 => ProfileSpec {
+            max_use_ticks: 32i32,
+            local_t0: 10.5f32,
+            local_t1: 21.0f32,
+            local_t2: 27.0f32,
+            has_remote_cycle: false,
+            remote_k0: 0i32,
+            remote_k1: 0i32,
+            remote_k2: 0i32,
+        },
+        .KelpRoll48 => ProfileSpec {
+            max_use_ticks: 48i32,
+            local_t0: 13.5f32,
+            local_t1: 25.5f32,
+            local_t2: 39.0f32,
+            has_remote_cycle: true,
+            remote_k0: 14i32,
+            remote_k1: 26i32,
+            remote_k2: 39i32,
+        },
+    }
+}
+
+/// Returns true when `ctx` must always render the unbitten base model.
+@budget(max_heap_allocs: 0)
+pub fn is_suppressed_display_context(ctx: DisplayContext) -> bool {
+    match ctx {
+        .Gui => true,
+        .Ground => true,
+        .Fixed => true,
+        .OnShelf => true,
+        _ => false,
+    }
+}
+
+/// Returns the 7 strictly ascending `minecraft:use_cycle` thresholds for a remote-cycle `ProfileSpec`.
+@budget(max_heap_allocs: 0)
+pub fn remote_cycle_thresholds(spec: ProfileSpec) -> [f32; 7] {
+    let p: f32 = spec.max_use_ticks.to_f32()
+    let k0: f32 = spec.remote_k0.to_f32()
+    let k1: f32 = spec.remote_k1.to_f32()
+    let k2: f32 = spec.remote_k2.to_f32()
+    [
+        0.0f32 - (k2 - 0.5f32),
+        0.0f32 - (k1 - 0.5f32),
+        0.0f32 - (k0 - 0.5f32),
+        0.5f32,
+        p - k2 + 0.5f32,
+        p - k1 + 0.5f32,
+        p - k0 + 0.5f32,
+    ]
+}
+
+/// Returns the `AnimStage` corresponding to each of the 7 `remote_cycle_thresholds` entries.
+@budget(max_heap_allocs: 0)
+pub fn remote_cycle_entry_stage(idx: u64) -> AnimStage {
+    match idx {
+        0u64 => .Stage1,
+        1u64 => .Stage0,
+        2u64 => .Idle,
+        3u64 => .Stage2,
+        4u64 => .Stage1,
+        5u64 => .Stage0,
+        _ => .Idle,
+    }
+}
+
+/// Mirrors `RangeSelectItemModel.lastIndexLessOrEqual` for sorted `thresholds`.
+@budget(max_heap_allocs: 0)
+pub fn last_index_less_or_equal(thresholds: [f32], value: f32) -> i32 {
+    let i: u64 = 0u64
+    while i < thresholds.len() {
+        if thresholds[i] > value {
+            return i.to_i32() - 1i32
+        }
+        i += 1u64
+    }
+    thresholds.len().to_i32() - 1i32
+}
+
+/// Evaluates the local `minecraft:use_duration` (`remaining: false`) `range_dispatch`.
+@budget(max_heap_allocs: 0)
+pub fn eval_local_use_duration(spec: ProfileSpec, elapsed_ticks: i32) -> AnimStage {
+    let ts: [f32; 3] = [spec.local_t0, spec.local_t1, spec.local_t2]
+    let v: f32 = elapsed_ticks.to_f32()
+    let idx: i32 = last_index_less_or_equal(ts, v)
+    if idx == 0i32 {
+        .Stage0
+    } else if idx == 1i32 {
+        .Stage1
+    } else if idx >= 2i32 {
+        .Stage2
+    } else {
+        .Idle
+    }
+}
+
+/// Computes the exact signed remainder `remaining_ticks % period` matching Java `frem`
+/// for integer tick counts (`period > 0`).
+@budget(max_heap_allocs: 0)
+pub fn signed_tick_rem(remaining_ticks: i32, period: i32) -> i32 {
+    if period <= 0i32 {
+        return 0i32
+    }
+    let q: i64 = remaining_ticks.to_i64() / period.to_i64()
+    let r: i64 = remaining_ticks.to_i64() - q * period.to_i64()
+    r.to_i32()
+}
+
+/// Evaluates the remote-player `minecraft:use_cycle` `range_dispatch` for `remaining_ticks`.
+@budget(max_heap_allocs: 0)
+pub fn eval_remote_use_cycle(spec: ProfileSpec, remaining_ticks: i32) -> AnimStage {
+    if !spec.has_remote_cycle || spec.max_use_ticks <= 0i32 {
+        let elapsed: i64 = spec.max_use_ticks.to_i64() - remaining_ticks.to_i64()
+        let clamped: i32 = if elapsed < -1000000i64 {
+            -1000000i32
+        } else if elapsed > 1000000i64 {
+            1000000i32
+        } else {
+            elapsed.to_i32()
+        }
+        return eval_local_use_duration(spec, clamped)
+    }
+    let r: f32 = signed_tick_rem(remaining_ticks, spec.max_use_ticks).to_f32()
+    let ts: [f32; 7] = remote_cycle_thresholds(spec)
+    let idx: i32 = last_index_less_or_equal(ts, r)
+    if idx < 0i32 {
+        .Stage2
+    } else {
+        remote_cycle_entry_stage(idx.to_u64())
+    }
+}
+
+/// Evaluates the complete Minecraft 26.4.1 `ClientItem` decision tree with zero heap allocations.
+@budget(max_heap_allocs: 0)
+pub fn eval_client_item(profile: TimingProfile, input: EvalInput) -> AnimStage {
+    if is_suppressed_display_context(input.display_context) {
+        return .Idle
+    }
+    if !input.has_entity || !input.is_using_item || !input.is_active_stack {
+        return .Idle
+    }
+    let spec: ProfileSpec = profile_spec(profile)
+    if spec.has_remote_cycle && !input.is_view_entity && input.is_player {
+        return eval_remote_use_cycle(spec, input.remaining_ticks)
+    }
+    let elapsed: i64 = spec.max_use_ticks.to_i64() - input.remaining_ticks.to_i64()
+    let clamped: i32 = if elapsed < -1000000i64 {
+        -1000000i32
+    } else if elapsed > 1000000i64 {
+        1000000i32
+    } else {
+        elapsed.to_i32()
+    }
+    eval_local_use_duration(spec, clamped)
+}
+
+/// Evaluates the upstream `1.9.72` local `f32` predicate (`elapsed / 30.0f`) for parity checks.
+@budget(max_heap_allocs: 0)
+pub fn eval_upstream_local(profile: TimingProfile, elapsed_ticks: i32) -> AnimStage {
+    let v: f32 = elapsed_ticks.to_f32() / UPSTREAM_LOCAL_DIVISOR_TICKS
+    let (p0, p1, p2) = match profile {
+        .Fast16 => (0.2f32, 0.3f32, 0.35f32),
+        .KelpRoll48 => (0.45f32, 0.85f32, 1.3f32),
+        _ => (0.35f32, 0.7f32, 0.9f32),
+    }
+    if v >= p2 {
+        .Stage2
+    } else if v >= p1 {
+        .Stage1
+    } else if v >= p0 {
+        .Stage0
+    } else {
+        .Idle
+    }
+}
+
+/// Evaluates the exact rational wrapped remote-player stage for `elapsed_ticks >= 0`.
+@budget(max_heap_allocs: 0)
+pub fn eval_expected_remote_wrapped(profile: TimingProfile, elapsed_ticks: i32) -> AnimStage {
+    let spec: ProfileSpec = profile_spec(profile)
+    if !spec.has_remote_cycle {
+        return eval_upstream_local(profile, elapsed_ticks)
+    }
+    let p: i32 = spec.max_use_ticks
+    let k: i32 = signed_tick_rem(elapsed_ticks, p)
+    let km: i32 = if k < 0i32 { k + p } else { k }
+    if km >= spec.remote_k2 {
+        .Stage2
+    } else if km >= spec.remote_k1 {
+        .Stage1
+    } else if km >= spec.remote_k0 {
+        .Stage0
+    } else {
+        .Idle
+    }
+}
+
+/// Returns true when all invariants of `spec` hold (positive duration, strictly ordered thresholds).
+@budget(max_heap_allocs: 0)
+pub fn profile_spec_valid(spec: ProfileSpec) -> bool {
+    if spec.max_use_ticks <= 0i32 {
+        return false
+    }
+    let p: f32 = spec.max_use_ticks.to_f32()
+    if !(0.0f32 < spec.local_t0 && spec.local_t0 < spec.local_t1 && spec.local_t1 < spec.local_t2 && spec.local_t2 < p) {
+        return false
+    }
+    if spec.has_remote_cycle {
+        if !(0i32 < spec.remote_k0 && spec.remote_k0 < spec.remote_k1 && spec.remote_k1 < spec.remote_k2 && spec.remote_k2 < spec.max_use_ticks) {
+            return false
+        }
+        let ts: [f32; 7] = remote_cycle_thresholds(spec)
+        let i: u64 = 1u64
+        while i < 7u64 {
+            if !(ts[i - 1u64] < ts[i]) {
+                return false
+            }
+            i += 1u64
+        }
+    }
+    true
+}
+
+priv fn push_half_step(mut b: std.bytes.Bytes, twice: i32) {
+    let neg: bool = twice < 0i32
+    let mag: i32 = if neg { 0i32 - twice } else { twice }
+    if neg {
+        b.push_byte('-')
+    }
+    let whole: u64 = (mag / 2i32).to_u64()
+    b.push_u64(whole)
+    if (mag - (mag / 2i32) * 2i32) != 0i32 {
+        b.push_str(".5")
+    }
+}
+
+priv fn push_model_node(mut b: std.bytes.Bytes, item: AnimatedItem, stage: AnimStage) {
+    b.push_str("{\"type\":\"minecraft:model\",\"model\":\"")
+    b.push_str(item.ns)
+    b.push_str(":item/")
+    match stage {
+        .Idle => b.push_str(item.id),
+        .Stage0 => {
+            b.push_str(item.stage_stem)
+            b.push_str("_0")
+        },
+        .Stage1 => {
+            b.push_str(item.stage_stem)
+            b.push_str("_1")
+        },
+        .Stage2 => {
+            b.push_str(item.stage_stem)
+            b.push_str("_2")
+        },
+    }
+    b.push_byte('"')
+    if item.has_potion_tint {
+        b.push_str(",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":")
+        b.push_i64(POTION_DEFAULT_TINT.to_i64())
+        b.push_str("}]")
+    }
+    b.push_byte('}')
+}
+
+priv fn push_local_dispatch(mut b: std.bytes.Bytes, item: AnimatedItem) {
+    let (t0x2, t1x2, t2x2) = match item.profile {
+        .Fast16 => (12i32, 18i32, 21i32),
+        .KelpRoll48 => (27i32, 51i32, 78i32),
+        _ => (21i32, 42i32, 54i32),
+    }
+    b.push_str("{\"type\":\"minecraft:range_dispatch\",\"property\":\"minecraft:use_duration\",\"fallback\":")
+    push_model_node(mut b, item, .Idle)
+    b.push_str(",\"entries\":[{\"threshold\":")
+    push_half_step(mut b, t0x2)
+    b.push_str(",\"model\":")
+    push_model_node(mut b, item, .Stage0)
+    b.push_str("},{\"threshold\":")
+    push_half_step(mut b, t1x2)
+    b.push_str(",\"model\":")
+    push_model_node(mut b, item, .Stage1)
+    b.push_str("},{\"threshold\":")
+    push_half_step(mut b, t2x2)
+    b.push_str(",\"model\":")
+    push_model_node(mut b, item, .Stage2)
+    b.push_str("}]}")
+}
+
+priv fn push_remote_dispatch(mut b: std.bytes.Bytes, item: AnimatedItem, spec: ProfileSpec) {
+    let p: i32 = spec.max_use_ticks
+    let tx2: [i32; 7] = [
+        0i32 - (2i32 * spec.remote_k2 - 1i32),
+        0i32 - (2i32 * spec.remote_k1 - 1i32),
+        0i32 - (2i32 * spec.remote_k0 - 1i32),
+        1i32,
+        2i32 * (p - spec.remote_k2) + 1i32,
+        2i32 * (p - spec.remote_k1) + 1i32,
+        2i32 * (p - spec.remote_k0) + 1i32,
+    ]
+    b.push_str("{\"type\":\"minecraft:range_dispatch\",\"property\":\"minecraft:use_cycle\",\"period\":")
+    b.push_u64(p.to_u64())
+    b.push_str(",\"fallback\":")
+    push_model_node(mut b, item, .Stage2)
+    b.push_str(",\"entries\":[")
+    let i: u64 = 0u64
+    while i < 7u64 {
+        if i > 0u64 {
+            b.push_byte(',')
+        }
+        b.push_str("{\"threshold\":")
+        push_half_step(mut b, tx2[i])
+        b.push_str(",\"model\":")
+        push_model_node(mut b, item, remote_cycle_entry_stage(i))
+        b.push_byte('}')
+        i += 1u64
+    }
+    b.push_str("]}")
+}
+
+/// Renders the compact canonical Minecraft 26.4.1 `assets/<ns>/items/<id>.json` payload for `item`.
+pub fn render_client_item_json(item: AnimatedItem) -> str {
+    let spec: ProfileSpec = profile_spec(item.profile)
+    let b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(2048u64)
+    b.push_str("{\"model\":{\"type\":\"minecraft:select\",\"property\":\"minecraft:display_context\",\"cases\":[{\"when\":[\"gui\",\"ground\",\"fixed\",\"on_shelf\"],\"model\":")
+    push_model_node(mut b, item, .Idle)
+    b.push_str("}],\"fallback\":{\"type\":\"minecraft:condition\",\"property\":\"minecraft:using_item\",\"on_false\":")
+    push_model_node(mut b, item, .Idle)
+    b.push_str(",\"on_true\":")
+    if !spec.has_remote_cycle {
+        push_local_dispatch(mut b, item)
+    } else {
+        b.push_str("{\"type\":\"minecraft:condition\",\"property\":\"minecraft:view_entity\",\"on_true\":")
+        push_local_dispatch(mut b, item)
+        b.push_str(",\"on_false\":{\"type\":\"minecraft:select\",\"property\":\"minecraft:context_entity_type\",\"cases\":[{\"when\":\"minecraft:player\",\"model\":")
+        push_remote_dispatch(mut b, item, spec)
+        b.push_str("}],\"fallback\":")
+        push_local_dispatch(mut b, item)
+        b.push_str("}}")
+    }
+    b.push_str("}}}")
+    b.to_str() ?? ""
+}
+
+/// Renders the compact canonical Minecraft 26.4.1 stage model JSON for `stage_idx` (`0`, `1`, or `2`).
+pub fn render_stage_model_json(item: AnimatedItem, stage_idx: u8) -> str {
+    let tex_ns: str = if item.ns == "minecraft" { "eatinganimationid" } else { item.ns }
+    let b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(256u64)
+    b.push_str("{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"")
+    b.push_str(tex_ns)
+    b.push_str(":item/")
+    b.push_str(item.stage_stem)
+    b.push_byte('_')
+    b.push_u64(stage_idx.to_u64())
+    b.push_byte('"')
+    if item.has_corkless_bottle {
+        b.push_str(",\"layer1\":\"eatinganimationid:item/bottle_without_cork\"")
+    }
+    b.push_str("}}")
+    b.to_str() ?? ""
+}

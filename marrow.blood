@@ -1,0 +1,35 @@
+// Unofficial Marrow port of Theoness1/EatingAnimation (MIT, v1.9.72).
+// Not made by, endorsed by, or affiliated with the upstream authors.
+Mod {
+    id: "eatinganimation"
+    name: "Eating Animation (Unofficial Marrow Port)"
+    version: "0.0.1"
+    side: .Client
+    sdk: "^0.3.7"
+    mc: ["26.4.1"]
+    license: "MIT"
+    description: "Adds sequential bite and sip sprite animations for edible and drinkable items while keeping hotbar and GUI icons full. Unofficial Marrow port of Theoness1/EatingAnimation (v1.9.72)."
+    icon: "assets/eatinganimationid/eatinganimationicon.png"
+    homepage: "https://github.com/MarrowMC/eatinganimation"
+    issues: "https://github.com/MarrowMC/eatinganimation/issues"
+    repo: "https://github.com/MarrowMC/eatinganimation"
+    authors: ["MarrowMC", "theone_ss", "spusik_", "PinkGoosik", "DoctorNight1"]
+    contributors: [
+        Credit { name: "MarrowMC (unofficial port)", role: "Author", homepage: "https://github.com/MarrowMC/eatinganimation" },
+        Credit { name: "theone_ss (upstream)", role: "Author", homepage: "https://github.com/Theoness1/EatingAnimation" },
+        Credit { name: "spusik_ (upstream)", role: "Contributor" },
+        Credit { name: "PinkGoosik (upstream)", role: "Contributor", homepage: "https://github.com/PinkGoosik" },
+        Credit { name: "DoctorNight1 (upstream)", role: "Contributor" }
+    ]
+    badges: []
+    links: [
+        Link { key: "modmenu.modrinth", url: "https://modrinth.com/mod/eating-animation" },
+        Link { key: "modmenu.curseforge", url: "https://www.curseforge.com/minecraft/mc-mods/eating-animation-fabric" }
+    ]
+    has_config_screen: false
+    update_checker: false
+    namespaces: ["eatinganimationid"]
+    caps: []
+    hooks: [.Init, .Shutdown]
+    deps: []
+}

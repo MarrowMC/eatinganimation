@@ -1,0 +1,87 @@
+namespace eatinganimation
+
+// Unofficial Marrow port of Theoness1/EatingAnimation (MIT, v1.9.72) for
+// standalone vanilla Minecraft 26.4.1.
+//
+// Client-only, zero-capability (`caps: []`) mod entrypoint. All 43 vanilla
+// consumable item animations are served directly through Marrow's virtual
+// resource pack (`assets/minecraft/items/*.json`, `assets/minecraft/models/item/*.json`,
+// and `assets/eatinganimationid/textures/item/*.png`) and evaluated natively by
+// Minecraft 26.4.1's `ItemModelResolver` with zero per-tick or per-frame hooks.
+//
+// Live state is boxed behind `std.Box<LiveState>` inside `marrow.StateLease`
+// so hook stack frames stay tiny on the 1 MiB Windows JVM render thread.
+
+/// Boxed, session-only runtime state anchored in `marrow.StateLease<std.Box<LiveState>>`.
+pub struct LiveState {
+    /// True once `on_init` has verified the embedded catalog.
+    pub initialized: bool
+    /// Number of verified vanilla animated consumable entries.
+    pub vanilla_items: u64
+    /// Number of verified-MIT compat entries staged in `resourcepacks/supporteatinganimation/`.
+    pub compat_items: u64
+    /// True when all timing profiles and catalog invariants passed on init.
+    pub catalog_ok: bool
+}
+
+/// Constructs a fresh, uninitialized `LiveState`.
+pub fn live_state_new() -> LiveState {
+    LiveState {
+        initialized: false,
+        vanilla_items: 0u64,
+        compat_items: 0u64,
+        catalog_ok: false,
+    }
+}
+
+priv fn claim_live_state() -> Option<marrow.StateLease<std.Box<LiveState>>> needs { marrow.Core } {
+    marrow.state_claim<std.Box<LiveState>>(|| std.Box.new<LiveState>(live_state_new()))
+}
+
+/// Returns true when the mod's boxed `LiveState` is currently active and verified.
+pub fn is_initialized() -> bool needs { marrow.Core } {
+    match marrow.state_try_claim<std.Box<LiveState>>() {
+        .Ready { lease } => {
+            let sl: [LiveState] = std.Box.view_of_mut<LiveState>(mut lease.value)
+            let ok: bool = sl[0u64].initialized && sl[0u64].catalog_ok
+            marrow.state_release<std.Box<LiveState>>(move lease)
+            ok
+        },
+        .Missing => false,
+        .Busy => false,
+    }
+}
+
+/// Initializes Eating Animation and verifies its embedded 43-item vanilla and 82-item compat catalogs.
+pub fn on_init() needs { marrow.Core } {
+    let .Some(lease) = claim_live_state() else {
+        return
+    }
+    defer marrow.state_release<std.Box<LiveState>>(move lease)
+    let ok: bool = validate_all_catalogs()
+    let sl: [LiveState] = std.Box.view_of_mut<LiveState>(mut lease.value)
+    sl[0u64].initialized = true
+    sl[0u64].vanilla_items = VANILLA_ITEM_COUNT
+    sl[0u64].compat_items = COMPAT_ITEM_COUNT
+    sl[0u64].catalog_ok = ok
+    if ok {
+        marrow.Core.log(.Info, "Initialized Eating Animation (43 vanilla consumables, 126 stage models, 127 textures; 82 MIT compat items staged in supporteatinganimation).")
+    } else {
+        marrow.Core.log(.Error, "Eating Animation catalog invariant check failed.")
+    }
+}
+
+/// Clears and drops Eating Animation's boxed session-only state.
+pub fn on_shutdown() needs { marrow.Core } {
+    match marrow.state_try_claim<std.Box<LiveState>>() {
+        .Ready { lease } => {
+            let sl: [LiveState] = std.Box.view_of_mut<LiveState>(mut lease.value)
+            sl[0u64].initialized = false
+            sl[0u64].catalog_ok = false
+            marrow.state_release<std.Box<LiveState>>(move lease)
+        },
+        .Missing => {},
+        .Busy => {},
+    }
+    marrow.state_drop<std.Box<LiveState>>()
+}

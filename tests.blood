@@ -1,0 +1,522 @@
+namespace eatinganimation
+
+// Unit, exhaustive upstream-equivalence, seeded property, JSON-validity,
+// `marrow.SimHost` lifecycle, and zero-allocation budget tests for Eating Animation.
+
+@overflow(wrap)
+priv fn xorshift64(mut s: u64) -> u64 {
+    let x: u64 = s
+    x = x ^ (x << 13u64)
+    x = x ^ (x >> 7u64)
+    x = x ^ (x << 17u64)
+    s = x
+    x
+}
+
+priv fn ctx_from_u64(v: u64) -> DisplayContext {
+    match v % 10u64 {
+        0u64 => .None,
+        1u64 => .ThirdPersonLeftHand,
+        2u64 => .ThirdPersonRightHand,
+        3u64 => .FirstPersonLeftHand,
+        4u64 => .FirstPersonRightHand,
+        5u64 => .Head,
+        6u64 => .Gui,
+        7u64 => .Ground,
+        8u64 => .Fixed,
+        _ => .OnShelf,
+    }
+}
+
+priv fn profile_from_u64(v: u64) -> TimingProfile {
+    match v % 5u64 {
+        0u64 => .Std32,
+        1u64 => .Fast16,
+        2u64 => .Honey40,
+        3u64 => .Potion32,
+        _ => .KelpRoll48,
+    }
+}
+
+priv fn is_valid_json(s: str) -> bool {
+    let c: std.json.Cursor = std.json.Cursor.new(s)
+    try {
+        c.skip_value()?
+        c.at_end()
+    } catch {
+        std.json.Bad { .. } => false,
+    }
+}
+
+priv fn count_substr(hay: str, needle: str) -> u64 {
+    if needle.is_empty() {
+        return 0u64
+    }
+    let count: u64 = 0u64
+    let pos: u64 = 0u64
+    while pos < hay.len() {
+        let found: Option<u64> = try {
+            .Some(hay.find_from(needle, pos)?)
+        } catch {
+            std.NotFound { .. } => .None,
+        }
+        let .Some(idx) = found else {
+            break
+        }
+        count += 1u64
+        pos = idx + needle.len()
+    }
+    count
+}
+
+@budget(max_heap_allocs: 0)
+priv fn zero_alloc_eval_probe() -> u64 {
+    let hits: u64 = 0u64
+    let rem: i32 = -128i32
+    while rem <= 48i32 {
+        let inp: EvalInput = EvalInput {
+            display_context: .FirstPersonRightHand,
+            has_entity: true,
+            is_using_item: true,
+            is_active_stack: true,
+            is_view_entity: true,
+            is_player: true,
+            remaining_ticks: rem,
+        }
+        if eval_client_item(.Std32, inp) == .Stage2 {
+            hits += 1u64
+        }
+        let rinp: EvalInput = EvalInput {
+            display_context: .ThirdPersonRightHand,
+            has_entity: true,
+            is_using_item: true,
+            is_active_stack: true,
+            is_view_entity: false,
+            is_player: true,
+            remaining_ticks: rem,
+        }
+        if eval_client_item(.Fast16, rinp) == .Stage1 {
+            hits += 1u64
+        }
+        if eval_client_item(.Honey40, rinp) == .Stage0 {
+            hits += 1u64
+        }
+        if eval_client_item(.Potion32, inp) == .Stage2 {
+            hits += 1u64
+        }
+        if eval_client_item(.KelpRoll48, rinp) == .Stage2 {
+            hits += 1u64
+        }
+        let ginp: EvalInput = EvalInput {
+            display_context: .Gui,
+            has_entity: true,
+            is_using_item: true,
+            is_active_stack: true,
+            is_view_entity: true,
+            is_player: true,
+            remaining_ticks: rem,
+        }
+        if eval_client_item(.Std32, ginp) == .Idle {
+            hits += 1u64
+        }
+        rem += 1i32
+    }
+    hits
+}
+
+test "all timing profiles satisfy ordering and bound invariants" {
+    let profiles: [TimingProfile; 5] = [.Std32, .Fast16, .Honey40, .Potion32, .KelpRoll48]
+    let i: u64 = 0u64
+    while i < 5u64 {
+        let spec: ProfileSpec = profile_spec(profiles[i])
+        assert profile_spec_valid(spec)
+        i += 1u64
+    }
+    assert profile_spec(.Std32).max_use_ticks == 32i32
+    assert profile_spec(.Fast16).max_use_ticks == 16i32
+    assert profile_spec(.Honey40).max_use_ticks == 40i32
+    assert profile_spec(.Potion32).max_use_ticks == 32i32
+    assert !profile_spec(.Potion32).has_remote_cycle
+    assert profile_spec(.KelpRoll48).max_use_ticks == 48i32
+}
+
+test "local use_duration matches upstream f32 predicate on every tick" {
+    let profiles: [TimingProfile; 5] = [.Std32, .Fast16, .Honey40, .Potion32, .KelpRoll48]
+    let pi: u64 = 0u64
+    while pi < 5u64 {
+        let p: TimingProfile = profiles[pi]
+        let spec: ProfileSpec = profile_spec(p)
+        let e: i32 = -16i32
+        while e <= 256i32 {
+            let got: AnimStage = eval_local_use_duration(spec, e)
+            let exp: AnimStage = eval_upstream_local(p, e)
+            assert got == exp
+            e += 1i32
+        }
+        pi += 1u64
+    }
+    // Exact boundary ticks for standard 32-tick, fast 16-tick, and kelp_roll 48-tick items.
+    let s32: ProfileSpec = profile_spec(.Std32)
+    assert eval_local_use_duration(s32, 10i32) == .Idle
+    assert eval_local_use_duration(s32, 11i32) == .Stage0
+    assert eval_local_use_duration(s32, 20i32) == .Stage0
+    assert eval_local_use_duration(s32, 21i32) == .Stage1
+    assert eval_local_use_duration(s32, 26i32) == .Stage1
+    assert eval_local_use_duration(s32, 27i32) == .Stage2
+
+    let f16: ProfileSpec = profile_spec(.Fast16)
+    assert eval_local_use_duration(f16, 5i32) == .Idle
+    assert eval_local_use_duration(f16, 6i32) == .Stage0
+    assert eval_local_use_duration(f16, 8i32) == .Stage0
+    assert eval_local_use_duration(f16, 9i32) == .Stage1
+    assert eval_local_use_duration(f16, 10i32) == .Stage1
+    assert eval_local_use_duration(f16, 11i32) == .Stage2
+
+    let k48: ProfileSpec = profile_spec(.KelpRoll48)
+    assert eval_local_use_duration(k48, 13i32) == .Idle
+    assert eval_local_use_duration(k48, 14i32) == .Stage0
+    assert eval_local_use_duration(k48, 25i32) == .Stage0
+    assert eval_local_use_duration(k48, 26i32) == .Stage1
+    assert eval_local_use_duration(k48, 38i32) == .Stage1
+    assert eval_local_use_duration(k48, 39i32) == .Stage2
+}
+
+test "remote player use_cycle wraps cleanly across 2000 consecutive ticks" {
+    let profiles: [TimingProfile; 4] = [.Std32, .Fast16, .Honey40, .KelpRoll48]
+    let pi: u64 = 0u64
+    while pi < 4u64 {
+        let p: TimingProfile = profiles[pi]
+        let spec: ProfileSpec = profile_spec(p)
+        let e: i32 = 0i32
+        while e <= 2000i32 {
+            let rem: i32 = spec.max_use_ticks - e
+            let got: AnimStage = eval_remote_use_cycle(spec, rem)
+            let exp: AnimStage = eval_expected_remote_wrapped(p, e)
+            assert got == exp
+            e += 1i32
+        }
+        pi += 1u64
+    }
+    // Check signed zero boundary (rem == 0 and rem == -period) returns Idle.
+    assert eval_remote_use_cycle(profile_spec(.Std32), 0i32) == .Idle
+    assert eval_remote_use_cycle(profile_spec(.Std32), -32i32) == .Idle
+    assert eval_remote_use_cycle(profile_spec(.Std32), 32i32) == .Idle
+    assert eval_remote_use_cycle(profile_spec(.Fast16), -16i32) == .Idle
+    assert eval_remote_use_cycle(profile_spec(.Honey40), -40i32) == .Idle
+    // Check exact first-cycle boundary for honey_bottle (14/40=0.35, 28/40=0.70, 36/40=0.90).
+    let h40: ProfileSpec = profile_spec(.Honey40)
+    assert eval_remote_use_cycle(h40, 27i32) == .Idle
+    assert eval_remote_use_cycle(h40, 26i32) == .Stage0
+    assert eval_remote_use_cycle(h40, 13i32) == .Stage0
+    assert eval_remote_use_cycle(h40, 12i32) == .Stage1
+    assert eval_remote_use_cycle(h40, 5i32) == .Stage1
+    assert eval_remote_use_cycle(h40, 4i32) == .Stage2
+    assert eval_remote_use_cycle(h40, -54i32) == .Stage0
+}
+
+test "display context, early release, offhand, and entity identity gates" {
+    let active_rem: i32 = 4i32
+    let suppressed: [DisplayContext; 4] = [.Gui, .Ground, .Fixed, .OnShelf]
+    let i: u64 = 0u64
+    while i < 4u64 {
+        let inp: EvalInput = EvalInput {
+            display_context: suppressed[i],
+            has_entity: true,
+            is_using_item: true,
+            is_active_stack: true,
+            is_view_entity: true,
+            is_player: true,
+            remaining_ticks: active_rem,
+        }
+        assert eval_client_item(.Std32, inp) == .Idle
+        assert eval_client_item(.Potion32, inp) == .Idle
+        assert eval_client_item(.Fast16, inp) == .Idle
+        assert eval_client_item(.Honey40, inp) == .Idle
+        i += 1u64
+    }
+
+    let hands: [DisplayContext; 4] = [
+        .FirstPersonRightHand,
+        .FirstPersonLeftHand,
+        .ThirdPersonRightHand,
+        .ThirdPersonLeftHand,
+    ]
+    let hi: u64 = 0u64
+    while hi < 4u64 {
+        let inp: EvalInput = EvalInput {
+            display_context: hands[hi],
+            has_entity: true,
+            is_using_item: true,
+            is_active_stack: true,
+            is_view_entity: true,
+            is_player: true,
+            remaining_ticks: active_rem,
+        }
+        assert eval_client_item(.Std32, inp) == .Stage2
+        // Early release resets immediately to Idle.
+        let released: EvalInput = EvalInput {
+            display_context: hands[hi],
+            has_entity: true,
+            is_using_item: false,
+            is_active_stack: false,
+            is_view_entity: true,
+            is_player: true,
+            remaining_ticks: active_rem,
+        }
+        assert eval_client_item(.Std32, released) == .Idle
+        // Duplicate stack in the opposite hand stays Idle.
+        let other_hand: EvalInput = EvalInput {
+            display_context: hands[hi],
+            has_entity: true,
+            is_using_item: true,
+            is_active_stack: false,
+            is_view_entity: true,
+            is_player: true,
+            remaining_ticks: active_rem,
+        }
+        assert eval_client_item(.Std32, other_hand) == .Idle
+        hi += 1u64
+    }
+
+    // Non-player LivingEntity uses local elapsed / 30.0f formula (tick 11 -> Stage0, unlike remote player tick 12).
+    let mob_inp: EvalInput = EvalInput {
+        display_context: .ThirdPersonRightHand,
+        has_entity: true,
+        is_using_item: true,
+        is_active_stack: true,
+        is_view_entity: false,
+        is_player: false,
+        remaining_ticks: 21i32,
+    }
+    assert eval_client_item(.Std32, mob_inp) == .Stage0
+    let remote_inp: EvalInput = EvalInput {
+        display_context: .ThirdPersonRightHand,
+        has_entity: true,
+        is_using_item: true,
+        is_active_stack: true,
+        is_view_entity: false,
+        is_player: true,
+        remaining_ticks: 21i32,
+    }
+    assert eval_client_item(.Std32, remote_inp) == .Idle
+}
+
+test "vanilla and compat catalogs match exact upstream counts and special items" {
+    assert validate_all_catalogs()
+    let v: Vec<AnimatedItem> = vanilla_catalog()
+    assert v.len() == VANILLA_ITEM_COUNT
+    let c: Vec<AnimatedItem> = compat_catalog()
+    assert c.len() == COMPAT_ITEM_COUNT
+
+    assert count_compat_namespace("farmersdelight") == 75u64
+    assert count_compat_namespace("adorn") == 4u64
+    assert count_compat_namespace("winterly") == 3u64
+    // Excluded non-permissive/copyleft/unverified namespaces must never appear.
+    assert count_compat_namespace("botania") == 0u64
+    assert count_compat_namespace("create") == 0u64
+    assert count_compat_namespace("betterend") == 0u64
+    assert count_compat_namespace("betternether") == 0u64
+    assert count_compat_namespace("duckling") == 0u64
+    assert count_compat_namespace("expandeddelight") == 0u64
+    assert count_compat_namespace("foodplusid") == 0u64
+    assert count_compat_namespace("hybrid-aquatic") == 0u64
+    assert count_compat_namespace("naturalist") == 0u64
+    assert count_compat_namespace("snowpig") == 0u64
+    assert count_compat_namespace("the_bumblezone") == 0u64
+    assert count_compat_namespace("additionaladditions") == 0u64
+
+    // Distinct vanilla stage stems == 42 (42 * 3 = 126 models; + bottle_without_cork = 127 textures).
+    let stems: Set<str> = Set.new<str>()
+    let drinks: u64 = 0u64
+    let tinted: u64 = 0u64
+    let i: u64 = 0u64
+    while i < v.len() {
+        let _ = stems.insert(v[i].stage_stem.clone())
+        if v[i].is_drink {
+            drinks += 1u64
+        }
+        if v[i].has_potion_tint {
+            tinted += 1u64
+        }
+        i += 1u64
+    }
+    assert stems.len() * 3u64 == VANILLA_STAGE_MODEL_COUNT
+    assert stems.len() * 3u64 + 1u64 == VANILLA_TEXTURE_COUNT
+    assert drinks == 4u64
+    assert tinted == 1u64
+
+    // Verify special vanilla entries.
+    let .Some(ega) = find_vanilla_item("enchanted_golden_apple") else { assert false; return }
+    assert ega.stage_stem == "golden_apple_eating"
+    assert ega.profile == .Std32
+
+    let .Some(kelp) = find_vanilla_item("dried_kelp") else { assert false; return }
+    assert kelp.profile == .Fast16
+
+    let .Some(honey) = find_vanilla_item("honey_bottle") else { assert false; return }
+    assert honey.profile == .Honey40
+    assert honey.is_drink
+
+    let .Some(pot) = find_vanilla_item("potion") else { assert false; return }
+    assert pot.profile == .Potion32
+    assert pot.has_potion_tint
+    assert pot.has_corkless_bottle
+
+    let .Some(om) = find_vanilla_item("ominous_bottle") else { assert false; return }
+    assert om.profile == .Std32
+    assert om.is_drink
+
+    let .Some(milk) = find_vanilla_item("milk_bucket") else { assert false; return }
+    assert milk.profile == .Std32
+    assert milk.is_drink
+
+    // Non-consumable fish buckets are not animated.
+    assert find_vanilla_item("pufferfish_bucket").is_none()
+    assert find_vanilla_item("cod_bucket").is_none()
+    assert find_vanilla_item("salmon_bucket").is_none()
+    assert find_vanilla_item("tropical_fish_bucket").is_none()
+}
+
+test "rendered 26.4.1 ClientItem and stage model JSON is valid for all 125 items" {
+    let v: Vec<AnimatedItem> = vanilla_catalog()
+    let i: u64 = 0u64
+    while i < v.len() {
+        let j: str = render_client_item_json(v[i])
+        assert is_valid_json(j)
+        assert j.contains("\"minecraft:display_context\"")
+        assert j.contains("\"on_shelf\"")
+        assert j.contains("\"minecraft:using_item\"")
+        assert j.contains("\"minecraft:use_duration\"")
+        assert !j.contains("\"overrides\"")
+        if v[i].has_potion_tint {
+            // Every single minecraft:model node (gui, on_false, fallback, s0, s1, s2 = 6) keeps the potion tint.
+            assert count_substr(j, "\"type\":\"minecraft:model\"") == 6u64
+            assert count_substr(j, "\"default\":-13083194") == 6u64
+            assert !j.contains("\"minecraft:use_cycle\"")
+        } else {
+            assert j.contains("\"minecraft:view_entity\"")
+            assert j.contains("\"minecraft:context_entity_type\"")
+            assert j.contains("\"minecraft:use_cycle\"")
+            assert !j.contains("\"tints\"")
+        }
+        let s: u8 = 0u8
+        while s < 3u8 {
+            let mj: str = render_stage_model_json(v[i], s)
+            assert is_valid_json(mj)
+            assert mj.contains("\"parent\":\"minecraft:item/generated\"")
+            assert mj.contains("eatinganimationid:item/")
+            if v[i].has_corkless_bottle {
+                assert mj.contains("\"layer1\":\"eatinganimationid:item/bottle_without_cork\"")
+            }
+            s += 1u8
+        }
+        i += 1u64
+    }
+
+    let c: Vec<AnimatedItem> = compat_catalog()
+    let ci: u64 = 0u64
+    while ci < c.len() {
+        let j: str = render_client_item_json(c[ci])
+        assert is_valid_json(j)
+        assert j.contains("\"minecraft:use_cycle\"")
+        assert !j.contains("\"overrides\"")
+        let s: u8 = 0u8
+        while s < 3u8 {
+            let mj: str = render_stage_model_json(c[ci], s)
+            assert is_valid_json(mj)
+            s += 1u8
+        }
+        ci += 1u64
+    }
+}
+
+test "seeded randomized property test across 10000 evaluation inputs and extreme bounds" {
+    let seed: u64 = 0x6D6172726F77_EA28u64
+    let i: u64 = 0u64
+    while i < 10000u64 {
+        let r0: u64 = xorshift64(mut seed)
+        let r1: u64 = xorshift64(mut seed)
+        let p: TimingProfile = profile_from_u64(r0)
+        let ctx: DisplayContext = ctx_from_u64(r0 >> 8u64)
+        let has_entity: bool = ((r0 >> 16u64) & 1u64) != 0u64
+        let is_using: bool = ((r0 >> 17u64) & 1u64) != 0u64
+        let is_active: bool = ((r0 >> 18u64) & 1u64) != 0u64
+        let is_view: bool = ((r0 >> 19u64) & 1u64) != 0u64
+        let is_player: bool = ((r0 >> 20u64) & 1u64) != 0u64
+        let rem: i32 = (r1 % 10001u64).to_i32() - 5000i32
+        let inp: EvalInput = EvalInput {
+            display_context: ctx,
+            has_entity,
+            is_using_item: is_using,
+            is_active_stack: is_active,
+            is_view_entity: is_view,
+            is_player,
+            remaining_ticks: rem,
+        }
+        let st: AnimStage = eval_client_item(p, inp)
+        if is_suppressed_display_context(ctx) || !has_entity || !is_using || !is_active {
+            assert st == .Idle
+        } else {
+            let spec: ProfileSpec = profile_spec(p)
+            if spec.has_remote_cycle && !is_view && is_player {
+                assert st == eval_expected_remote_wrapped(p, spec.max_use_ticks - rem)
+            } else {
+                assert st == eval_upstream_local(p, spec.max_use_ticks - rem)
+            }
+        }
+        i += 1u64
+    }
+    // Extreme i32 values must never overflow or trap.
+    let lo: EvalInput = EvalInput {
+        display_context: .FirstPersonRightHand,
+        has_entity: true,
+        is_using_item: true,
+        is_active_stack: true,
+        is_view_entity: true,
+        is_player: true,
+        remaining_ticks: std.i32.MIN,
+    }
+    let hi: EvalInput = EvalInput {
+        display_context: .FirstPersonRightHand,
+        has_entity: true,
+        is_using_item: true,
+        is_active_stack: true,
+        is_view_entity: true,
+        is_player: true,
+        remaining_ticks: std.i32.MAX,
+    }
+    assert eval_client_item(.Std32, lo) == .Stage2
+    assert eval_client_item(.Std32, hi) == .Idle
+    assert signed_tick_rem(std.i32.MIN, 32i32) == 0i32
+    assert signed_tick_rem(std.i32.MIN, 0i32) == 0i32
+}
+
+test "stage evaluator performs zero heap allocations" {
+    let hits: u64 = zero_alloc_eval_probe()
+    assert hits > 177u64
+}
+
+test "SimHost lifecycle init, re-init, and shutdown are safe and clean" {
+    let s: std.sync.Shared<std.sync.Mutex<marrow.SimState>> = marrow.sim_new()
+    defer marrow.sim_close(move s)
+    provide { marrow.SimHost(s) } {
+        // Shutdown before init is a safe no-op.
+        assert !is_initialized()
+        on_shutdown()
+        assert !is_initialized()
+
+        on_init()
+        assert is_initialized()
+
+        // Idempotent re-init keeps state valid.
+        on_init()
+        assert is_initialized()
+
+        on_shutdown()
+        assert !is_initialized()
+
+        // Second shutdown is a safe no-op.
+        on_shutdown()
+        assert !is_initialized()
+    }
+}
