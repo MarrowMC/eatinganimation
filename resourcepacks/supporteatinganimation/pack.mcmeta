@@ -2,6 +2,11 @@
   "pack": {
     "min_format": 104,
     "max_format": 104,
-    "description": "§c§lEating Animation\n§c§lmods support"
+    "description": "\u00A7c\u00A7lEating Animation\n\u00A7c\u00A7lmods support"
+  },
+  "marrow": {
+    "title": "Eating Animation: Mod Support",
+    "activation": "default_enabled",
+    "only_loaded_namespaces": true
   }
 }

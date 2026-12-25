@@ -387,7 +387,15 @@
       "method": "POST",
       "path": "/wait",
       "body": {
-        "ticks": 70
+        "ticks": 40
+      },
+      "phase": "setup"
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "ticks": 30
       },
       "phase": "setup"
     },
@@ -1381,7 +1389,15 @@
       "method": "POST",
       "path": "/wait",
       "body": {
-        "ticks": 45
+        "ticks": 40
+      },
+      "phase": "stew"
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "ticks": 5
       },
       "phase": "stew"
     },
@@ -1714,7 +1730,15 @@
       "method": "POST",
       "path": "/wait",
       "body": {
-        "ticks": 75
+        "ticks": 40
+      },
+      "phase": "kelp"
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "ticks": 35
       },
       "phase": "kelp"
     },
@@ -2270,6 +2294,14 @@
       "body": {
         "type": "cmd",
         "text": "/item replace entity @p weapon.offhand with minecraft:air"
+      },
+      "phase": "dual"
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "ticks": 4
       },
       "phase": "dual"
     },
@@ -2923,7 +2955,15 @@
       "method": "POST",
       "path": "/wait",
       "body": {
-        "ticks": 80
+        "ticks": 40
+      },
+      "phase": "f3t_reload"
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "ticks": 40
       },
       "phase": "f3t_reload"
     },
@@ -2948,7 +2988,15 @@
       "method": "POST",
       "path": "/wait",
       "body": {
-        "ticks": 50
+        "ticks": 40
+      },
+      "phase": "f3t_reload"
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "ticks": 10
       },
       "phase": "f3t_reload"
     },
@@ -3072,7 +3120,15 @@
       "method": "POST",
       "path": "/wait",
       "body": {
-        "ticks": 50
+        "ticks": 40
+      },
+      "phase": "save"
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "ticks": 10
       },
       "phase": "save"
     },
@@ -3250,6 +3306,95 @@
       "expect_content_type": "image/png",
       "save": "16_relaunch_melon_done.png",
       "phase": "relaunch"
+    },
+    {
+      "method": "POST",
+      "path": "/act",
+      "body": {
+        "type": "key",
+        "key": "Escape",
+        "action": "tap"
+      },
+      "phase": "resource_packs"
+    },
+    {
+      "type": "wait_state",
+      "field": "client.screen_class",
+      "value": "net.minecraft.client.gui.screens.PauseScreen",
+      "timeout_ms": 8000,
+      "poll_ms": 50
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "frames": 6
+      },
+      "phase": "resource_packs"
+    },
+    {
+      "method": "POST",
+      "path": "/act",
+      "body": {
+        "type": "click",
+        "x": 267,
+        "y": 180,
+        "button": 0,
+        "action": "tap",
+        "space": "gui"
+      },
+      "phase": "resource_packs"
+    },
+    {
+      "type": "wait_state",
+      "field": "client.screen_class",
+      "value": "net.minecraft.client.gui.screens.options.OptionsScreen",
+      "timeout_ms": 8000,
+      "poll_ms": 50
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "frames": 6
+      },
+      "phase": "resource_packs"
+    },
+    {
+      "method": "POST",
+      "path": "/act",
+      "body": {
+        "type": "click",
+        "x": 241,
+        "y": 173,
+        "button": 0,
+        "action": "tap",
+        "space": "gui"
+      },
+      "phase": "resource_packs"
+    },
+    {
+      "type": "wait_state",
+      "field": "client.screen_class",
+      "value": "net.minecraft.client.gui.screens.packs.PackSelectionScreen",
+      "timeout_ms": 8000,
+      "poll_ms": 50
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "frames": 8
+      },
+      "phase": "resource_packs"
+    },
+    {
+      "method": "GET",
+      "path": "/screenshot?stage=final",
+      "expect_status": 200,
+      "expect_content_type": "image/png",
+      "save": "17_resource_packs_standalone.png",
+      "phase": "resource_packs"
     }
   ],
   "assertions": [

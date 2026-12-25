@@ -7,21 +7,20 @@ An **unofficial, clean-room Marrow port** of [Theoness1/EatingAnimation](https:/
 ## What it does
 
 - **43 animated vanilla consumables:** Every player-edible food and drink in Minecraft `26.4.1` plays 3 sequential bite or sip stages (`0 -> 1 -> 2`) while you use it, including all 40 foods, `milk_bucket`, `potion`, and `ominous_bottle`.
+- **Built-in mod support pack (`eatinganimation:supporteatinganimation`):** Enabled by default above `Marrow Virtual Pack` in **Options -> Resource Packs** as **Eating Animation: Mod Support** (with `only_loaded_namespaces: true`, so absent mods produce zero missing-model warnings). Covers 82 verified-MIT modded consumables: 75 `farmersdelight` items (including `hamburger`, `apple_pie_slice`, `bacon`, `kelp_roll`, and `hot_cocoa`), 4 `adorn` drinks, and 3 `winterly` candy canes. Disable it any time in **Options -> Resource Packs** to revert modded items to static sprites; your choice persists across relaunches.
 - **Full hotbar and GUI icons:** Hotbar slots, the offhand HUD slot, inventory screens, dropped items, item frames, and shelves always keep the full, unbitten sprite.
 - **Tints, corks, and glint preserved:** Potions drop their cork and keep their `minecraft:potion` tint (`default: -13083194`) on every stage. Enchanted golden apples keep their enchantment glint across all 3 bite stages.
-- **Fast and slow durations:** Matches `dried_kelp` (16 ticks), standard foods and drinks (32 ticks), and `honey_bottle` (40 ticks).
+- **Fast and slow durations:** Matches `dried_kelp` and fast `farmersdelight` snacks (16 ticks), standard foods and drinks (32 ticks), `honey_bottle` (40 ticks), and `farmersdelight:kelp_roll` (48 ticks).
 - **Hands, views, and early release:** Works in first-person, offhand, and third-person (`F5`). Duplicate stacks in the opposite hand stay full. Releasing right-click early returns to the full sprite immediately.
 - **Multiplayer wrap-around:** Remote players wrap cleanly across back-to-back eats using `minecraft:use_cycle` with signed-remainder thresholds.
 - **Zero runtime capabilities:** Client-only (`side: .Client`, `caps: []`, `hooks: [.Init, .Shutdown]`). All item model dispatch runs natively inside Minecraft `26.4.1`'s `ItemModelResolver` with zero per-tick or per-frame hooks.
 
-## Current status
+See [`PARITY.md`](PARITY.md) for the complete 100% item-by-item inventory and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the full license audit (including the 12 excluded non-permissive, copyleft, or unverified third-party compat namespaces).
 
-This repository is currently **untagged** pending one Marrow core feature (`GAP-EA-01`, built-in `resourcepacks/<id>/` registration with loaded-namespace filtering):
+## Requirements
 
-- **Vanilla slice (`assets/`):** 100% complete and verified live on standalone Minecraft `26.4.1` (`43` items, `126` stage models, `127` `16x16` textures, `1` `64x64` icon).
-- **Mod support pack (`resourcepacks/supporteatinganimation/`):** All `82` verified-MIT compat items (`75` `farmersdelight`, `4` `adorn`, `3` `winterly`; `246` stage models, `246` `16x16` textures) are migrated to Minecraft `26.4.1` (`min_format: 104`, `max_format: 104`) and verified to parse with zero errors. They are waiting for Marrow to pack, fuse, and mount built-in `resourcepacks/<id>/` entries above `marrow:virtual` without emitting `Missing block model` warnings when a target mod is absent.
-
-See [`PARITY.md`](PARITY.md) for the complete item-by-item inventory and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the full license audit (including the 12 excluded non-permissive, copyleft, or unverified third-party compat namespaces).
+- Minecraft Java Edition `26.4.1` (unmodified vanilla)
+- Standalone Marrow `v0.3.8+` (post-`v0.3.7` `main` `238b8dd1+`, including built-in `resourcepacks/` support from `MarrowMC/marrow#665`)
 
 ## Build and test
 

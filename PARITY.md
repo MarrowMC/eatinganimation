@@ -2,9 +2,9 @@
 
 - **Upstream:** `https://github.com/Theoness1/EatingAnimation` (branch `1.21`, `v1.9.72`, commit `8dc8b78b2d7a73fa1895ca1d6bdb0c10eea5aca3`, MIT)
 - **Target:** Standalone Marrow (`sdk: "^0.3.7"`, Blood `0.0.22`) on unmodified vanilla Minecraft `26.4.1`
-- **Tested snapshot:** `snap-58fc9a0b` (`SDK_SCHEMA_HASH = 0x75E47FD5CE045EB3`)
+- **Tested snapshot:** `snap-238b8dd1` (`SDK_SCHEMA_HASH = 0x5A1A4FFEB926E0A9`, includes `MarrowMC/marrow#665`)
 - **Resource namespace:** `eatinganimationid` (preserved verbatim; vanilla overrides in `assets/minecraft/`)
-- **Release status:** **Blocked on core (`GAP-EA-01`)** - untagged. Vanilla slice is `100%` (`43/43` items, `12/12` behavior rows). Built-in `supporteatinganimation` pack is migrated (`82/82` verified-MIT items) and blocked on Marrow built-in `resourcepacks/<id>/` support.
+- **Release status:** **`100%` complete (`v0.0.1`)** - `43/43` vanilla items, `13/13` behavior/resource-pack rows, and `82/82` verified-MIT `supporteatinganimation` compat items are `done` (`0` pending, `0` open blockers).
 
 ## Surface Summary (All 16 Playbook Surfaces)
 
@@ -26,7 +26,7 @@
 | Vanilla textures + icon | 127 + 1 | 127 + 1 | `done` | 127 `16x16` PNGs + `64x64` `eatinganimationicon.png` |
 | Audio / sounds | 0 | 0 | `done` | Uses vanilla munch/drink/burp SFX (verified via silent WAV) |
 | Localization (`lang/*.json`) | 0 | 0 | `done` | None upstream |
-| Built-in resource pack (`supporteatinganimation`) | 1 (15 mods) | 1 (3 MIT mods, 82 items) | `blocked:GAP-EA-01` | 12 non-permissive/copyleft/unverified mods excluded; 3 MIT mods migrated, awaiting Marrow `resourcepacks/<id>/` |
+| Built-in resource pack (`supporteatinganimation`) | 1 (15 mods) | 1 (3 MIT mods, 82 items) | `done` | 12 non-permissive/copyleft/unverified mods excluded; 3 MIT mods packed and mounted via `MarrowMC/marrow#665` (`default_enabled`, `only_loaded_namespaces: true`) |
 | Security and conservation | `caps: []` | `caps: []` | `done` | Zero capabilities, zero network/inventory mutation, zero per-tick hooks |
 
 ## Behavior and Predicate Parity
@@ -45,7 +45,7 @@
 | `BEH-10` | Early release resets immediately to full item | `isUsingItem()` | `minecraft:using_item` `on_false` -> base model; live-verified (`apple` stack unchanged) | `done` |
 | `BEH-11` | `F3+T` reload and save/quit/relaunch persistence | `ResourceManager` | `MarrowPackResources` (`marrow:virtual`); live-verified (`pumpkin_pie` after `F3+T`, `melon_slice` after relaunch) | `done` |
 | `BEH-12` | Non-player `LivingEntity` item use | `EatingAnimationClientMod.java:40` | `context_entity_type` fallback -> `use_duration` (note: vanilla `Fox`, `Panda`, `Witch`, `WanderingTrader` do not call `startUsingItem` in `26.4.1`) | `done` |
-| `RP-01` | Built-in `supporteatinganimation` (`DEFAULT_ENABLED`) | `EatingAnimationClientMod.java:50-51` | Staged in `resourcepacks/supporteatinganimation/` (`min_format: 104`, `max_format: 104`); awaiting Marrow `resourcepacks/<id>/` + loaded-namespace filtering | `blocked:GAP-EA-01` |
+| `RP-01` | Built-in `supporteatinganimation` (`DEFAULT_ENABLED`) | `EatingAnimationClientMod.java:50-51` | `resourcepacks/supporteatinganimation/pack.mcmeta` (`activation: "default_enabled"`, `only_loaded_namespaces: true`); enabled above `marrow:virtual`, toggleable, disable persists across relaunch | `done` |
 
 ### Notes on `26.4.1` Format Changes
 
@@ -101,15 +101,15 @@
 | 42 | `minecraft:sweet_berries` | 32 (1.6 s) | `std32` | 10.5 / 21 / 27 (ticks 11, 21, 27) | period 32 (k = 12, 23, 29) | `minecraft:item/sweet_berries_eating_{0,1,2}` | Food | `done` |
 | 43 | `minecraft:tropical_fish` | 32 (1.6 s) | `std32` | 10.5 / 21 / 27 (ticks 11, 21, 27) | period 32 (k = 12, 23, 29) | `minecraft:item/tropical_fish_eating_{0,1,2}` | Food | `done` |
 
-## Built-In `supporteatinganimation` Compat Pack (82 Verified-MIT Items, `blocked:GAP-EA-01`)
+## Built-In `supporteatinganimation` Compat Pack (82 / 82 Verified-MIT Items `done`)
 
-All 82 items, 246 stage models, and 246 `16x16` PNGs are migrated to `26.4.1` under `resourcepacks/supporteatinganimation/` and verified live to parse with `0` `ClientItem` errors and `0` missing-texture errors. They cannot be packed, fused, or mounted above `marrow:virtual` until `GAP-EA-01` lands.
+All 82 items, 246 stage models, and 246 `16x16` PNGs (576 files including `pack.mcmeta` and `pack.png`) are packed in `eatinganimation-assets-*.zip` (873 total entries) and mounted as `eatinganimation:supporteatinganimation` (`Eating Animation: Mod Support`) above `marrow:virtual` with `only_loaded_namespaces: true`.
 
 | ID | Namespace | Items | Stage Models | PNGs | Status | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `CMP-FD` | `farmersdelight` | 75 | 225 | 225 | `blocked:GAP-EA-01` | 75/75 match `MarrowMC/farmersdelight`; 15 unused feast-block PNGs omitted; 14 fast 16-tick items upgraded to `fast16`; `kelp_roll` uses `kelproll48` (48t); `rice` kept as `std32` (non-edible unless component-patched) |
-| `CMP-AD` | `adorn` | 4 | 12 | 12 | `blocked:GAP-EA-01` | `glow_berry_tea`, `hot_chocolate`, `nether_wart_coffee`, `sweet_berry_juice` (`std32`) |
-| `CMP-WI` | `winterly` | 3 | 9 | 9 | `blocked:GAP-EA-01` | `blue_candy_cane`, `green_candy_cane`, `red_candy_cane` (`fast16`) |
+| `CMP-FD` | `farmersdelight` | 75 | 225 | 225 | `done` | 75/75 match `MarrowMC/farmersdelight`; 15 unused feast-block PNGs omitted; 14 fast 16-tick items upgraded to `fast16`; `kelp_roll` uses `kelproll48` (48t); `rice` kept as `std32` (non-edible unless component-patched) |
+| `CMP-AD` | `adorn` | 4 | 12 | 12 | `done` | `glow_berry_tea`, `hot_chocolate`, `nether_wart_coffee`, `sweet_berry_juice` (`std32`) |
+| `CMP-WI` | `winterly` | 3 | 9 | 9 | `done` | `blue_candy_cane`, `green_candy_cane`, `red_candy_cane` (`fast16`) |
 
 ### `farmersdelight` 16-Tick Items Upgraded to `fast16` (14)
 
@@ -125,11 +125,16 @@ Upstream left these 14 `16`-tick Farmer's Delight items on `0.35 / 0.7 / 0.9` (m
 
 Excluded per Marrow's permissive-license policy (see `THIRD_PARTY_NOTICES.md`): `additionaladditions` (LGPL-3.0), `betterend` (`LICENSE.ASSETS`), `betternether` (`LICENSE.ASSETS`), `botania` (Botania License), `create` (ARR assets), `duckling` (ARR), `expandeddelight` (template-only license), `foodplusid` (ARR), `hybrid-aquatic` (ARR), `naturalist` (custom, no source), `snowpig` (LGPL-3.0), and `the_bumblezone` (ARR).
 
-## Verification Receipts (`snap-58fc9a0b`)
+## Verification Receipts (`snap-238b8dd1`)
 
 - `marrow check . --strict-wiring`: pass (`0` violations).
-- `marrow check eatinganimation-0.0.1.marrow --sandbox`: pass (`0` violations).
+- `marrow check --strict-wiring --sandbox` (clean mod dir without `.github`/`docs`/`tests`): pass (`0` violations).
+- `marrow check --sandbox` on packed `eatinganimation-0.0.1.marrow` and `eatinganimation-assets-*.zip` (`873` entries, `576` under `resourcepacks/`): pass (`0` violations).
 - `marrow test`: `9/9` passed (including `@budget(max_heap_allocs: 0)`, 10,000-probe property test, 2,000-tick remote `use_cycle` wrap, all 125 rendered JSONs, and `marrow.SimHost` lifecycle).
-- `tests/e2e/01_eating_parity_720p.json` (`1280x720`, `guiScale: 2`, `F3+T` + relaunch, `--strict-input --strict-logs`): `372/372` passed, exit `0`.
-- `tests/e2e/02_ultrawide_1440p.json` (`3440x1440`, `guiScale: 3`, `--strict-input --strict-logs`): `105/105` passed, exit `0`.
-- Silent OpenAL Soft audio + demo capture (`eatinganimation-demo.webm`, VP9 + Opus, `30.48 s`, `394` frames, `2,695,410 B`): `mean_volume: -31.6 dB`, `max_volume: -6.8 dB`, `0` log issues, exit `0`.
+- `marrow fuse --compile --release` (standalone): `873` assets, `mmdl=126`, `MCAT=1,145 B` (`0` spurious `items/*_eating_*.json`, `0` `MCAT` namespace leak), `1,037,952 B`.
+- `marrow fuse --compile --release --include-c-tags` (co-loaded with `MarrowMC/farmersdelight` `v0.0.1` `62a0ee4`): `2` mods, `3,158` assets (`314` `c:*` tags), `mcnt=365`, `mtag=716`, `mrcp2=304`, `mmdl=558`, `mloc2=14,036`, `7,345,152 B`.
+- `tests/e2e/01_eating_parity_720p.json` (`1280x720`, `guiScale: 2`, `F3+T` + relaunch + standalone Options -> Resource Packs, `--strict-input --strict-logs`): `389/389` passed, exit `0`, `0` `Missing block model:` warnings.
+- `tests/e2e/02_ultrawide_1440p.json` (`3440x1440`, `guiScale: 3`, `--strict-input --strict-logs`): `107/107` passed, exit `0`, `0` `Missing block model:` warnings.
+- `tests/e2e/03_farmersdelight_coload_720p.json` (`1280x720`, `guiScale: 2`, co-loaded with `farmersdelight` `v0.0.1`, `hamburger` 32t / `apple_pie_slice` 16t / `bacon` 16t / `kelp_roll` 48t / `hot_cocoa` 32t, disable in Options -> Resource Packs, static revert, relaunch persistence, `--strict-input --strict-logs`): `255/255` passed, exit `0`.
+- Total live E2E: `751/751` checks passed across 3 scenarios (`0` traps, `0` `VerifyError`, `0` missing models/textures).
+- Silent OpenAL Soft audio + demo capture (`eatinganimation-demo.webm`, VP9 + Opus, `38.47 s`, `3,402,325 B`; `eatinganimation-demo.mp4`, H.264 `yuv420p` + AAC, `3,998,077 B`): `mean_volume: -31.7 dB`, `max_volume: -6.6 dB`, `0` log issues, exit `0`.

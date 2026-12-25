@@ -377,7 +377,15 @@
       "method": "POST",
       "path": "/wait",
       "body": {
-        "ticks": 70
+        "ticks": 40
+      },
+      "phase": "setup"
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "ticks": 30
       },
       "phase": "setup"
     },
@@ -707,7 +715,15 @@
       "method": "POST",
       "path": "/wait",
       "body": {
-        "ticks": 60
+        "ticks": 40
+      },
+      "phase": "offhand"
+    },
+    {
+      "method": "POST",
+      "path": "/wait",
+      "body": {
+        "ticks": 20
       },
       "phase": "offhand"
     },
