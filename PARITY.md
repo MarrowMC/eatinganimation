@@ -1,7 +1,7 @@
 # Parity Manifest: `eatinganimation`
 
 - **Upstream:** `https://github.com/Theoness1/EatingAnimation` (branch `1.21`, `v1.9.72`, commit `8dc8b78b2d7a73fa1895ca1d6bdb0c10eea5aca3`, MIT)
-- **Target:** Standalone Marrow (`sdk: "^0.3.7"`, Blood `0.0.22`) on unmodified vanilla Minecraft `26.4.1`
+- **Target:** Standalone Marrow (`sdk: "^0.3.7"`, Blood `0.0.23`) on unmodified vanilla Minecraft `26.4.1`
 - **Tested snapshot:** `snap-238b8dd1` (`SDK_SCHEMA_HASH = 0x5A1A4FFEB926E0A9`, includes `MarrowMC/marrow#665`)
 - **Resource namespace:** `eatinganimationid` (preserved verbatim; vanilla overrides in `assets/minecraft/`)
 - **Release status:** **`100%` complete (`v0.0.1`)** - `43/43` vanilla items, `13/13` behavior/resource-pack rows, and `82/82` verified-MIT `supporteatinganimation` compat items are `done` (`0` pending, `0` open blockers).
